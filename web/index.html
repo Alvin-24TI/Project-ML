@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hidden Gem Finder — Katalog Riset &amp; Prediksi Game Steam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">HG</div>
+        <div>
+          <span class="brand-title">Hidden Gem Finder</span>
+          <span class="brand-sub">STEAM CATALOGUE · RANDOM FOREST CLASSIFIER</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="btnModelInfo" class="btn btn-ghost" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          Spesifikasi Model ML
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Editorial Header / Hero Section -->
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <div class="hero-kicker">KATALOG RISET · 2.719 ENTRI STEAM GAMES</div>
+        <h1>Hidden Gem Finder &amp; Uji Probabilitas Game Steam</h1>
+        <p class="hero-desc">
+          Menyaring <strong>828 game tanpa skor ulasan</strong> berdasarkan probabilitas <em>Positif Tinggi</em> (≥ 80%) dari model Random Forest, membandingkan <strong>Prediksi Model vs Skor Asli</strong> pada <strong>1.891 game berlabel</strong>, serta menguji game incaran secara manual.
+        </p>
+      </div>
+
+      <div class="hero-stats" id="heroStats">
+        <div class="stat-card">
+          <span class="stat-label">Tanpa Ulasan</span>
+          <strong class="stat-value" id="statUnreviewed">828</strong>
+          <span class="stat-hint">Katalog Hidden Gems</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Berlabel</span>
+          <strong class="stat-value" id="statLabeled">1.891</strong>
+          <span class="stat-hint">Prediksi vs Skor Asli</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Test ROC-AUC</span>
+          <strong class="stat-value" id="statAuc">—</strong>
+          <span class="stat-hint">Random Forest (300 trees)</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">F1 / Accuracy</span>
+          <strong class="stat-value" id="statF1Acc">—</strong>
+          <span class="stat-hint">379 sampel uji</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Mode Tabs -->
+  <section class="tabs-section">
+    <div class="container">
+      <div class="main-tabs" role="tablist" aria-label="Mode Aplikasi">
+        <button class="main-tab active" data-tab="hidden" role="tab" aria-selected="true" type="button" style="border-right: none;">
+          <span class="tab-index">01</span>
+          <span class="tab-label">Hidden Gems</span>
+          <span class="tab-count" id="tabCountHidden">828</span>
+        </button>
+        <button class="main-tab hidden" data-tab="labeled" role="tab" aria-selected="false" type="button">
+          <span class="tab-index">02</span>
+          <span class="tab-label">Katalog Berlabel</span>
+          <span class="tab-count" id="tabCountLabeled">1.891</span>
+        </button>
+        <button class="main-tab hidden" data-tab="predict" role="tab" aria-selected="false" type="button">
+          <span class="tab-index">03</span>
+          <span class="tab-label">Cek Game Incaranmu</span>
+          <span class="tab-badge-new">Manual ML</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       CATALOG VIEW (Tab 1: Hidden Gems & Tab 2: Katalog Berlabel)
+       ========================================================= -->
+  <div id="catalogView">
+    <!-- Filter Control Panel -->
+    <section class="filters-section">
+      <div class="container">
+        <div class="filter-panel">
+          <div id="tabContextBanner" class="tab-context-banner"></div>
+
+          <!-- Row 1: Search & Sort -->
+          <div class="filter-top-row">
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="text"
+                id="searchInput"
+                class="search-input"
+                placeholder="Cari judul game atau tag (mis. Dying Light, Roguelike, Horror)..."
+                autocomplete="off"
+              />
+              <button id="clearSearch" class="clear-search hidden" type="button" aria-label="Hapus pencarian">&times;</button>
+            </div>
+
+            <div class="sort-wrap">
+              <label for="sortSelect" class="sort-label">Urutkan</label>
+              <select id="sortSelect" class="sort-select"></select>
+            </div>
+          </div>
+
+          <!-- Row 2: Budget Presets & Quick Toggles -->
+          <div class="filter-group">
+            <div class="filter-group-header">
+              <span class="filter-title">Budget Harga (USD)</span>
+              <span class="budget-readout" id="budgetReadout">Semua Harga</span>
+            </div>
+            <div class="budget-controls">
+              <div class="chip-row" id="budgetChips">
+                <button class="chip active" data-budget="all" type="button">Semua</button>
+                <button class="chip" data-budget="2" type="button">≤ $2</button>
+                <button class="chip" data-budget="5" type="button">≤ $5 (Hemat)</button>
+                <button class="chip" data-budget="10" type="button">≤ $10</button>
+                <button class="chip" data-budget="20" type="button">≤ $20</button>
+                <button class="chip" data-budget="20+" type="button">&gt; $20</button>
+              </div>
+
+              <div class="quick-toggles">
+                <label class="toggle-pill">
+                  <input type="checkbox" id="toggleDeepDiscount" />
+                  <span>Diskon ≥ 50%</span>
+                </label>
+                <label class="toggle-pill">
+                  <input type="checkbox" id="toggleHighProb" />
+                  <span>Peluang ≥ 60%</span>
+                </label>
+                <label class="toggle-pill" id="wrapHideCasual">
+                  <input type="checkbox" id="toggleHideCasual" />
+                  <span>Sembunyikan Match-3 / NSFW</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2b: Labeled-Only Comparison Filter -->
+          <div class="filter-group hidden" id="labeledFilterGroup">
+            <div class="filter-group-header">
+              <span class="filter-title">Perbandingan Model vs Skor Asli Steam</span>
+              <span class="budget-readout" id="labeledAccuracyBadge"></span>
+            </div>
+            <div class="chip-row" id="matchChips">
+              <button class="chip active" data-match="all" type="button">Semua</button>
+              <button class="chip" data-match="correct" type="button">Prediksi Cocok</button>
+              <button class="chip" data-match="wrong" type="button">Prediksi Melenceng</button>
+              <button class="chip" data-match="test_only" type="button">Hanya Data Uji (Test · 379)</button>
+            </div>
+          </div>
+
+          <!-- Row 3: Genre Pills -->
+          <div class="filter-group">
+            <div class="filter-group-header">
+              <span class="filter-title">Genre &amp; Tag <span class="filter-subtitle">(pilih satu atau lebih)</span></span>
+              <button id="btnResetFilters" class="btn-link hidden" type="button">Reset semua filter</button>
+            </div>
+            <div class="chip-row genre-row" id="genreChips"></div>
+          </div>
+        </div>
+
+        <!-- Results Summary Bar -->
+        <div class="results-bar">
+          <div class="results-info">
+            Menampilkan <strong id="visibleCount">0</strong> dari <strong id="filteredCount">0</strong> entri
+            <span id="activeFilterSummary" class="active-filter-summary"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Games Catalog Grid -->
+    <main class="catalog-section">
+      <div class="container">
+        <div id="gamesGrid" class="games-grid"></div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-code">0 HASIL</div>
+          <h3>Tidak ada game yang cocok dengan kriteria filter</h3>
+          <p>Longgarkan batas budget, hapus salah satu genre, atau ubah kata kunci pencarian.</p>
+          <button id="btnEmptyReset" class="btn btn-primary" type="button">Reset Filter</button>
+        </div>
+
+        <!-- Load More -->
+        <div id="loadMoreWrap" class="load-more-wrap hidden">
+          <button id="btnLoadMore" class="btn btn-secondary" type="button">Muat Lebih Banyak</button>
+          <button id="btnShowAll" class="btn btn-ghost" type="button">Tampilkan Semua</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       TAB 3: CEK GAME INCARANMU (PREDIKSI MANUAL)
+       ========================================================= -->
+  <section id="predictView" class="predict-section hidden">
+    <div class="container">
+      <div class="predict-layout">
+        <!-- Left: Manual Input Form -->
+        <div class="predict-card">
+          <div class="predict-card-header">
+            <div class="section-kicker">SIMULASI INFERENSI MANUAL</div>
+            <h2>Cek Game Incaranmu</h2>
+            <p>
+              Masukkan harga, diskon, dan tag dari game Steam terbaru — model <strong>Random Forest</strong> menghitung probabilitas kelas <em>Positif Tinggi</em> secara langsung.
+            </p>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="preset-bar">
+            <span class="preset-label">Preset:</span>
+            <button type="button" class="chip preset-btn" data-preset="indie_roguelike">Indie Roguelike ($14.99, -20%)</button>
+            <button type="button" class="chip preset-btn" data-preset="aaa_action">AAA Action RPG ($59.99, -40%)</button>
+            <button type="button" class="chip preset-btn" data-preset="cozy_pixel">Cozy Pixel Sim ($9.99, -50%)</button>
+          </div>
+
+          <form id="predictForm" class="predict-form">
+            <div class="form-field">
+              <label for="inputGameName">Nama Game <span class="opt-label">(opsional)</span></label>
+              <input type="text" id="inputGameName" class="form-input" placeholder="Mis. Hades II, Balatro, Manor Lords..." />
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="inputOrigPrice">Harga Asli (USD)</label>
+                <div class="input-prefix-wrap">
+                  <span class="input-prefix">$</span>
+                  <input type="number" id="inputOrigPrice" class="form-input has-prefix" min="0" max="500" step="0.01" value="14.99" required />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="inputDiscount">Diskon (%)</label>
+                <div class="input-suffix-wrap">
+                  <input type="number" id="inputDiscount" class="form-input has-suffix" min="0" max="100" step="1" value="25" required />
+                  <span class="input-suffix">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Price Preview -->
+            <div class="price-preview-strip">
+              <div>
+                <span class="preview-lbl">Harga Setelah Diskon</span>
+                <strong id="previewDiscPrice">$11.24</strong>
+              </div>
+              <div>
+                <span class="preview-lbl">Total Hemat</span>
+                <strong id="previewSaving">$3.75</strong>
+              </div>
+              <div>
+                <span class="preview-lbl">Kategori Harga</span>
+                <strong id="previewTier">$10 – $20</strong>
+              </div>
+            </div>
+
+            <!-- Tag Picker -->
+            <div class="form-field">
+              <div class="tag-picker-header">
+                <label for="tagSearchInput">Pilih Tag Steam <span id="selectedTagCount" class="tag-count-badge">0 dipilih</span></label>
+                <button type="button" id="btnClearTags" class="btn-link hidden">Hapus semua tag</button>
+              </div>
+
+              <div id="selectedTagsBox" class="selected-tags-box">
+                <span class="selected-placeholder">Belum ada tag dipilih — pilih tag di bawah ini (disarankan 4–12 tag).</span>
+              </div>
+
+              <input
+                type="text"
+                id="tagSearchInput"
+                class="form-input"
+                placeholder="Cari dari 217 tag model (mis. Roguelike, Story Rich, Co-op, Horror, 2D)..."
+                autocomplete="off"
+              />
+
+              <div id="availableTagsPicker" class="available-tags-picker"></div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="btnPredictSubmit" class="btn btn-primary btn-lg">
+                Prediksi Peluang Positif Tinggi
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right: Prediction Result Panel -->
+        <div class="predict-card predict-result-card">
+          <div id="predictPlaceholder" class="predict-placeholder">
+            <div class="placeholder-kicker">HASIL INFERENSI</div>
+            <h3>Menunggu Input Parameter</h3>
+            <p>
+              Isi harga, diskon, dan tag Steam pada formulir di samping, lalu jalankan prediksi untuk melihat skor probabilitas dari Random Forest.
+            </p>
+            <div class="placeholder-tips">
+              <div class="tip-item"><span>01</span> Independen dari data diskon historis 2023</div>
+              <div class="tip-item"><span>02</span> Mendukung 217 tag Steam yang dikenali model</div>
+              <div class="tip-item"><span>03</span> Inferensi langsung via Random Forest (300 trees)</div>
+            </div>
+          </div>
+
+          <div id="predictResult" class="predict-result hidden"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>Hidden Gem Finder</strong> · Katalog Riset &amp; Klasifikasi Steam Games (Random Forest Classifier).
+      </p>
+      <p class="footer-note">
+        Skor probabilitas merupakan estimasi statistik berbasis pola harga, diskon, dan tag metadata.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Game Detail Modal -->
+  <div id="gameModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalGameTitle">
+    <div class="modal-backdrop" data-close-modal="gameModal"></div>
+    <div class="modal-content">
+      <button class="modal-close" type="button" data-close-modal="gameModal" aria-label="Tutup">&times;</button>
+      <div id="gameModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ML Model Info Modal -->
+  <div id="modelModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modelModalTitle">
+    <div class="modal-backdrop" data-close-modal="modelModal"></div>
+    <div class="modal-content modal-wide">
+      <button class="modal-close" type="button" data-close-modal="modelModal" aria-label="Tutup">&times;</button>
+      <h2 id="modelModalTitle" class="modal-heading">Spesifikasi &amp; Evaluasi Random Forest</h2>
+      <p class="modal-sub">
+        Model dilatih pada 1.512 sampel dan diuji pada 379 sampel untuk memprediksi peluang kelas
+        <strong>Positif Tinggi (≥ 80% ulasan positif)</strong>.
+      </p>
+      <div id="modelMetricsGrid" class="metrics-grid"></div>
+      <h3 class="modal-subheading">Top 10 Feature Importance</h3>
+      <div id="featureImportanceList" class="fi-list"></div>
+    </div>
+  </div>
+
+  <script src="data/games_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
